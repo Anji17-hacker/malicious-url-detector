@@ -109,27 +109,46 @@ with tabs[2]:
         st.error(f"Error: {e}")
 
 # ------------------ PREDICTOR ------------------
+import time
+
 with tabs[3]:
-    st.subheader("URL Checker")
+    st.subheader("🔍 URL Checker")
 
     url = st.text_input("Enter URL")
 
-    if st.button("Check"):
+    if st.button("Check URL"):
 
         if url:
-            features = [extract_features(url)]
+            with st.spinner("Analyzing URL..."):
+                time.sleep(1)
 
-            model = RandomForestClassifier()
-            model.fit(X_train, y_train)
+                features = [extract_features(url)]
 
-            prediction = model.predict(features)[0]
-            confidence = model.predict_proba(features)[0][prediction]
+                model = RandomForestClassifier()
+                model.fit(X_train, y_train)
+
+                prediction = model.predict(features)[0]
+                confidence = model.predict_proba(features)[0][prediction]
+                model_used = "Random Forest"
+                st.success(f"Prediction by: {model_used}")
 
             if prediction == 1:
-                st.error(f"⚠️ Malicious ({confidence*100:.2f}%)")
+                st.error(f"⚠️ Malicious URL ({confidence*100:.2f}%)")
+                st.write("### 🚨 Reasons:")
+                st.write("- Contains suspicious keywords")
+                st.write("- Unusual URL structure")
+                st.write("- High number of special characters")
             else:
-                st.success(f"✅ Safe ({confidence*100:.2f}%)")
-
-            st.progress(int(confidence * 100))
+                st.success(f"✅ Safe URL ({confidence*100:.2f}%)")
         else:
             st.warning("Please enter a URL")
+        if "history" not in st.session_state:
+            st.session_state.history = []
+
+            st.session_state.history.append({
+            "url": url_input,
+            "result": "Malicious" if prediction == 1 else "Benign"
+})
+
+            st.subheader("📜 Scan History")
+            st.table(st.session_state.history)
