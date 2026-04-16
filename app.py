@@ -1,30 +1,39 @@
-import streamlit as st
-import pandas as pd
-from predict import predict_url
-from src.features import extract_features
+from flask import Flask, render_template, request, jsonify
+from model import model, extract_features, explain_url
+from database import save_scan, get_history
 
-st.set_page_config(page_title="URL Threat Analyzer", page_icon="🔍", layout="wide")
+app = Flask(__name__)
 
-st.title("🔍 URL Threat Analyzer")
+@app.route("/")
+def home():
+    history = get_history()
+    return render_template("index.html", history=history)
 
-url = st.text_input("Enter URL")
+@app.route("/predict", methods=["POST"])
+def predict():
+    data = request.json
+    url = data["url"]
 
-if st.button("Analyze"):
-    features = extract_features(url)
-    pred, conf = predict_url(url)
+    # Extract features
+    features = [extract_features(url)]
 
-    col1, col2 = st.columns(2)
+    # Prediction
+    prediction = model.predict(features)[0]
+    confidence = model.predict_proba(features)[0][prediction]
 
-    with col1:
-        if pred == 1:
-            st.error(f"⚠️ Malicious ({conf*100:.2f}%)")
-        else:
-            st.success(f"✅ Safe ({conf*100:.2f}%)")
+    result = "Malicious" if prediction == 1 else "Safe"
 
-    with col2:
-        st.metric("URL Length", features['url_length'])
-        st.metric("Dots", features['dot_count'])
-        st.metric("Suspicious Words", features['suspicious_keywords'])
+    # Explanation (NEW 🔥)
+    reasons = explain_url(url)
 
-    st.subheader("🔍 Feature Breakdown")
-    st.dataframe(pd.DataFrame([features]).T.rename(columns={0: 'Value'}))
+    # Save history
+    save_scan(url, result, confidence)
+
+    return jsonify({
+        "result": result,
+        "confidence": round(confidence * 100, 2),
+        "reasons": reasons
+    })
+
+if __name__ == "__main__":
+    app.run(debug=True)
